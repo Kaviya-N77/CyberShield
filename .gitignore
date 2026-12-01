@@ -1,0 +1,27 @@
+# Python temporary files
+__pycache__/
+*.pyc
+
+# Backup files
+*.save
+*.backup
+*~
+
+# Logs and scan results
+logs/
+scans/
+
+# Generated reports
+reports/security_report.txt
+
+# Network packet captures
+*.pcap
+*.pcapng
+
+# Secrets
+.env
+*.env
+
+# Local virtual environments
+venv/
+.venv/

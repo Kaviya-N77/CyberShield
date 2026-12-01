@@ -1,0 +1,349 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CyberShield Security Platform</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #0b1120;
+    color: #e5e7eb;
+}
+
+header {
+    background: #111c30;
+    padding: 22px 30px;
+    border-bottom: 1px solid #26364d;
+}
+
+header h1 {
+    color: #38bdf8;
+    font-size: 27px;
+}
+
+header p {
+    color: #94a3b8;
+    margin-top: 6px;
+}
+
+.container {
+    max-width: 1200px;
+    margin: auto;
+    padding: 25px;
+}
+
+.section-title {
+    margin: 25px 0 15px;
+    font-size: 21px;
+}
+
+.cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 18px;
+}
+
+.card, .panel {
+    background: #17243a;
+    border: 1px solid #293b55;
+    border-radius: 12px;
+    padding: 22px;
+}
+
+.card h3 {
+    color: #94a3b8;
+    font-size: 15px;
+    margin-bottom: 15px;
+}
+
+.value {
+    font-size: 25px;
+    font-weight: bold;
+    color: #38bdf8;
+}
+
+.active {
+    color: #22c55e;
+}
+
+.inactive {
+    color: #ef4444;
+}
+
+.alert {
+    background: #202f46;
+    border-left: 4px solid #f59e0b;
+    padding: 15px;
+    border-radius: 7px;
+    margin-bottom: 12px;
+    overflow-wrap: anywhere;
+}
+
+.alert h3 {
+    color: #fbbf24;
+    font-size: 15px;
+    margin-bottom: 10px;
+}
+
+.alert p {
+    color: #cbd5e1;
+    font-size: 13px;
+    margin: 5px 0;
+}
+
+button {
+    background: #0284c7;
+    color: white;
+    border: none;
+    padding: 12px 20px;
+    border-radius: 7px;
+    cursor: pointer;
+    font-size: 14px;
+    margin-top: 12px;
+}
+
+button:hover {
+    background: #0369a1;
+}
+
+#scan-result {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    margin-top: 15px;
+    color: #38bdf8;
+}
+
+.empty {
+    color: #94a3b8;
+    padding: 15px 0;
+}
+
+footer {
+    text-align: center;
+    padding: 25px;
+    color: #64748b;
+}
+
+@media(max-width: 600px) {
+    .container {
+        padding: 15px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>CYBER SHIELD</h1>
+    <p>Real-Time Threat Detection & Home SOC Security Platform</p>
+</header>
+
+<main class="container">
+
+    <h2 class="section-title">Security Overview</h2>
+
+    <div class="cards">
+
+        <div class="card">
+            <h3>Total Security Alerts</h3>
+            <div class="value" id="total-alerts">0</div>
+        </div>
+
+        <div class="card">
+            <h3>Suricata Status</h3>
+            <div class="value" id="suricata-status">Checking...</div>
+        </div>
+
+        <div class="card">
+            <h3>Firewall Status</h3>
+            <div class="value" id="firewall-status">Checking...</div>
+        </div>
+
+    </div>
+
+    <h2 class="section-title">Recent Security Alerts</h2>
+
+    <div class="panel">
+        <div id="alerts-container">
+            <p class="empty">Loading security alerts...</p>
+        </div>
+    </div>
+
+    <h2 class="section-title">Network Security Scan</h2>
+
+    <div class="panel">
+        <p>Run a local network service scan using Nmap.</p>
+
+        <button onclick="runScan()">Start Network Scan</button>
+
+        <pre id="scan-result"></pre>
+    </div>
+
+</main>
+
+<footer>
+    CYBER SHIELD | Home SOC Security Monitoring
+</footer>
+
+<script>
+
+// Update security alerts
+async function updateAlerts() {
+    try {
+        const response = await fetch("/api/alerts");
+
+        if (!response.ok) {
+            throw new Error("Alert API error");
+        }
+
+        const data = await response.json();
+
+        document.getElementById("total-alerts").textContent =
+            data.total_alerts;
+
+        const container =
+            document.getElementById("alerts-container");
+
+        container.innerHTML = "";
+
+        if (!data.alerts || data.alerts.length === 0) {
+            container.innerHTML =
+                '<p class="empty">No security alerts found.</p>';
+            return;
+        }
+
+        data.alerts.forEach(alert => {
+
+            const card = document.createElement("div");
+            card.className = "alert";
+
+            const heading = document.createElement("h3");
+            heading.textContent = alert.signature || "Unknown Alert";
+            card.appendChild(heading);
+
+            const fields = [
+                ["Source IP", alert.source_ip],
+                ["Destination IP", alert.destination_ip],
+                ["Protocol", alert.protocol],
+                ["Severity", alert.severity],
+                ["Signature ID", alert.signature_id],
+                ["Action", alert.action],
+                ["Timestamp", alert.timestamp]
+            ];
+
+            fields.forEach(([label, value]) => {
+                const p = document.createElement("p");
+                p.textContent = label + ": " + (value ?? "Unknown");
+                card.appendChild(p);
+            });
+
+            container.appendChild(card);
+        });
+
+    } catch (error) {
+        document.getElementById("alerts-container").textContent =
+            "Unable to load alerts: " + error.message;
+    }
+}
+
+
+// Update Suricata status
+async function updateSuricataStatus() {
+    const element = document.getElementById("suricata-status");
+
+    try {
+        const response = await fetch("/api/suricata");
+
+        if (!response.ok) {
+            throw new Error("Suricata API error");
+        }
+
+        const data = await response.json();
+
+        element.textContent = data.status || "UNKNOWN";
+
+        element.className = "value " +
+            (data.active ? "active" : "inactive");
+
+    } catch (error) {
+        element.textContent = "Unavailable";
+        element.className = "value inactive";
+    }
+}
+
+
+// Update firewall status
+async function updateFirewallStatus() {
+    const element = document.getElementById("firewall-status");
+
+    try {
+        const response = await fetch("/api/firewall");
+
+        if (!response.ok) {
+            throw new Error("Firewall API error");
+        }
+
+        const data = await response.json();
+
+        element.textContent = data.status || "UNKNOWN";
+
+        element.className = "value " +
+            (data.status === "ACTIVE" ? "active" : "inactive");
+
+    } catch (error) {
+        element.textContent = "Unavailable";
+        element.className = "value inactive";
+    }
+}
+
+
+// Run Nmap network scan
+async function runScan() {
+    const result = document.getElementById("scan-result");
+
+    result.textContent = "Scanning network... Please wait.";
+
+    try {
+        const response = await fetch("/api/scan");
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Scan failed");
+        }
+
+        result.textContent =
+            data.results || data.error || "No scan results.";
+
+    } catch (error) {
+        result.textContent = "Scan failed: " + error.message;
+    }
+}
+
+
+// Refresh dashboard
+function refreshDashboard() {
+    updateAlerts();
+    updateSuricataStatus();
+    updateFirewallStatus();
+}
+
+// Initial loading
+refreshDashboard();
+
+// Refresh every 5 seconds
+setInterval(refreshDashboard, 5000);
+
+</script>
+
+</body>
+</html>
